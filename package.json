@@ -1,0 +1,51 @@
+{
+  "name": "n8n-nodes-recallai",
+  "version": "0.1.0",
+  "description": "n8n community node for the Recall.ai meeting bot, recording, transcript, and calendar event bot API",
+  "keywords": [
+    "n8n-community-node-package",
+    "n8n",
+    "recallai",
+    "recall.ai",
+    "meeting-bot",
+    "recording",
+    "transcription"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "Mellos"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "examples",
+    "LICENSE"
+  ],
+  "n8n": {
+    "n8nNodesApiVersion": 1,
+    "credentials": [
+      "dist/credentials/RecallAiApi.credentials.js"
+    ],
+    "nodes": [
+      "dist/nodes/RecallAi/RecallAi.node.js"
+    ]
+  },
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "scripts": {
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true});require('fs').rmSync('dist-test',{recursive:true,force:true});\"",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "build": "tsc -p tsconfig.json && node scripts/copy-assets.mjs",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/tests/*.test.js"
+  },
+  "peerDependencies": {
+    "n8n-workflow": ">=1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "n8n-workflow": "^3.7.3",
+    "typescript": "^5.9.3"
+  }
+}

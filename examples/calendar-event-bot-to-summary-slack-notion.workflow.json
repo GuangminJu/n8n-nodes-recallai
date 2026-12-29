@@ -1,0 +1,270 @@
+{
+  "name": "Recall.ai: Calendar Event Bot to Transcript Summary (Slack & Notion)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recallai-calendar-event",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "a1111111-1111-4111-8111-111111111111",
+      "name": "Calendar Event Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "calendarEventBot",
+        "operation": "schedule",
+        "calendarEventId": "={{ $json.body.data.calendar_event.id }}",
+        "deduplicationKey": "={{ $json.body.data.calendar_event.start_time + '-' + $json.body.data.calendar_event.meeting_url }}",
+        "botConfigJson": "={\"bot_name\":\"Mellos Meeting Notetaker\",\"recording_config\":{\"transcript\":{\"provider\":{\"recallai_streaming\":{}}}}}"
+      },
+      "id": "a2222222-2222-4222-8222-222222222222",
+      "name": "Schedule Recall.ai Bot",
+      "type": "n8n-nodes-recallai.recallAi",
+      "typeVersion": 1,
+      "position": [
+        480,
+        240
+      ],
+      "credentials": {
+        "recallAiApi": {
+          "id": "REPLACE_WITH_RECALLAI_CREDENTIAL_ID",
+          "name": "Recall.ai API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recallai-transcript-ready",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "b1111111-1111-4111-8111-111111111111",
+      "name": "Recording Done Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "transcript",
+        "operation": "create",
+        "recordingId": "={{ $json.body.data.recording.id }}",
+        "providerPreset": "recallai_async",
+        "languageCode": "en"
+      },
+      "id": "b2222222-2222-4222-8222-222222222222",
+      "name": "Create Async Transcript",
+      "type": "n8n-nodes-recallai.recallAi",
+      "typeVersion": 1,
+      "position": [
+        460,
+        520
+      ],
+      "credentials": {
+        "recallAiApi": {
+          "id": "REPLACE_WITH_RECALLAI_CREDENTIAL_ID",
+          "name": "Recall.ai API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "transcript",
+        "operation": "get",
+        "transcriptId": "={{ $json.id }}"
+      },
+      "id": "b3333333-3333-4333-8333-333333333333",
+      "name": "Get Transcript Artifact",
+      "type": "n8n-nodes-recallai.recallAi",
+      "typeVersion": 1,
+      "position": [
+        720,
+        520
+      ],
+      "credentials": {
+        "recallAiApi": {
+          "id": "REPLACE_WITH_RECALLAI_CREDENTIAL_ID",
+          "name": "Recall.ai API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-4o-mini"
+        },
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "Summarize this Recall.ai meeting transcript into: (1) Executive Summary, (2) Key Decisions, and (3) Action Items with Owners."
+            },
+            {
+              "role": "user",
+              "content": "={{ JSON.stringify($json) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b4444444-4444-4444-8444-444444444444",
+      "name": "LLM Meeting Summary",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        980,
+        520
+      ],
+      "credentials": {
+        "openAiApi": {
+          "id": "REPLACE_WITH_OPENAI_CREDENTIAL_ID",
+          "name": "OpenAI API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "#meeting-notes"
+        },
+        "text": "={{ '*Meeting Summary*\\n' + ($json.message?.content ?? $json.text ?? JSON.stringify($json)) }}",
+        "otherOptions": {}
+      },
+      "id": "b5555555-5555-4555-8555-555555555555",
+      "name": "Post Summary to Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1260,
+        400
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_SLACK_CREDENTIAL_ID",
+          "name": "Slack API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "page",
+        "operation": "create",
+        "pageId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "REPLACE_WITH_NOTION_PARENT_PAGE_ID"
+        },
+        "title": "={{ 'Meeting Notes - ' + $now.toISODate() }}",
+        "blockUi": {
+          "blockValues": [
+            {
+              "type": "paragraph",
+              "textContent": "={{ $json.message?.content ?? $json.text ?? JSON.stringify($json) }}"
+            }
+          ]
+        }
+      },
+      "id": "b6666666-6666-4666-8666-666666666666",
+      "name": "Archive Summary in Notion",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2.2,
+      "position": [
+        1260,
+        640
+      ],
+      "credentials": {
+        "notionApi": {
+          "id": "REPLACE_WITH_NOTION_CREDENTIAL_ID",
+          "name": "Notion API"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Calendar Event Webhook": {
+      "main": [
+        [
+          {
+            "node": "Schedule Recall.ai Bot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Recording Done Webhook": {
+      "main": [
+        [
+          {
+            "node": "Create Async Transcript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Async Transcript": {
+      "main": [
+        [
+          {
+            "node": "Get Transcript Artifact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Transcript Artifact": {
+      "main": [
+        [
+          {
+            "node": "LLM Meeting Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM Meeting Summary": {
+      "main": [
+        [
+          {
+            "node": "Post Summary to Slack",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Archive Summary in Notion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
